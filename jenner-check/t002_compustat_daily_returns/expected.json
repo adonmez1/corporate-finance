@@ -1,0 +1,18 @@
+{
+  "_captured_at": "2026-12-14T20:27:40.332705Z",
+  "_captured_run_id": "r_4c89555f97ad4ef6be4a3e9f855d8b63",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 8 variables.",
+    "NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 12 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

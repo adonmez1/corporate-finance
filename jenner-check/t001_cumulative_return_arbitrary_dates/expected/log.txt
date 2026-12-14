@@ -1,0 +1,113 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* sample gvkey-date returns standing in for the author's my.temp */
+4          libname my '.';
+NOTE: Libref MY was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_1b6f4199948346c8b9be17f9c7c9829d
+5          data my.temp;
+6            length gvkey $6;
+7            format current_date lag_date date9.;
+8            do gvkey='001000','002000';
+9              do i=0 to 11;
+10               current_date='02mar2020'd+i;
+11               lag_date=current_date-3;
+12               daily_ret=(mod(i*7+length(strip(gvkey)),11)-5)/200;
+13               dummy=(i in (4,8,11));
+14               output;
+15             end;
+16           end;
+17           drop i;
+18         run;
+
+NOTE: The data set MY.TEMP has 24 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+19
+20
+21         /*input gvkey-date level data containing daily returns from your directory*/
+22         data temp;
+23         	set my.temp;
+24         run;
+
+NOTE: There were 24 observations read from the data set MY.TEMP.
+NOTE: The data set WORK.TEMP has 24 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+25
+26         data temp;
+27         	set temp;
+28         	log_ret=log(daily_ret+1); /*generate log returns*/
+29         run;
+
+NOTE: There were 24 observations read from the data set WORK.TEMP.
+NOTE: The data set WORK.TEMP has 24 observations and 6 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+30
+31         proc sort data=temp; by gvkey current_date; run;
+NOTE: There were 24 observations read from the data set WORK.TEMP.
+NOTE: The data set WORK.TEMP has 24 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+32
+33         /*below calculates the cumulative log return between two arbitrary dates (lag_date and current_date) for observations having dummy variable equal to 1*/
+34         %let begdate=01jan1999;
+35         %let enddate=14may2020;
+36
+37         data swing_1m (drop=_:);
+38           array ret_history {%sysevalf("&begdate"d):%sysevalf("&enddate"d)} _temporary_;
+39           call missing(of ret_history{*});
+40
+41           do until (last.gvkey);
+42             set temp;
+43             by gvkey;
+44             if dummy^=0 then ret_history{current_date}=log_ret;
+45           end;
+46
+47           do until(last.gvkey);
+48             set temp;
+49         	by gvkey;
+50         	cum_ret=.;
+51         	if dummy=1 then do _d=lag_date to current_date;
+52         	  cum_ret=sum(cum_ret,ret_history{_d});
+53         	end;
+54             output;
+55           end;
+56         run;
+
+NOTE: There were 24 observations read from the data set WORK.TEMP.
+NOTE: There were 24 observations read from the data set WORK.TEMP.
+NOTE: The data set WORK.SWING_1M has 24 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+57
+58         data swing_1m;
+59         	set swing_1m(keep=gvkey current_date lag_date cum_ret dummy);
+60         	if dummy=1;
+61         	ret=exp(cum_ret)-1; /*convert log return back to normal return*/
+62         run;
+
+NOTE: There were 24 observations read from the data set WORK.SWING_1M.
+NOTE: The data set WORK.SWING_1M has 6 observations and 6 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+

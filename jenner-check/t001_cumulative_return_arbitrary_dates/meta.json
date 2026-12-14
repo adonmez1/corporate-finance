@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_cumulative_return_arbitrary_dates",
+  "source_file": "cumulative-return-between-two-arbitrary-dates.sas",
+  "source_blob_sha": "4eef9fd3bf3ea6b13c1e32168d2e9345d709783d",
+  "source_commit": "b14f77ff11a8db2381a61de48c3cda451f2e2564",
+  "notes": "Author's analysis steps unchanged; library reference replaced by a small inline sample dataset in autoexec.sas"
+}

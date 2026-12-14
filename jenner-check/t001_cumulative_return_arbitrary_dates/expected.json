@@ -1,0 +1,18 @@
+{
+  "_captured_at": "2026-12-14T20:27:40.325007Z",
+  "_captured_run_id": "r_1b6f4199948346c8b9be17f9c7c9829d",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.SWING_1M has 24 observations and 7 variables.",
+    "NOTE: The data set WORK.SWING_1M has 6 observations and 6 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
