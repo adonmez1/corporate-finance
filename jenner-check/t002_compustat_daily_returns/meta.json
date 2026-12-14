@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_compustat_daily_returns",
+  "source_file": "north-america-daily-cumulative-returns.sas",
+  "source_blob_sha": "6cd536c676ffdd235cfb3065d865e3ad2206bc57",
+  "source_commit": "b14f77ff11a8db2381a61de48c3cda451f2e2564",
+  "notes": "Author's analysis steps unchanged; library reference replaced by a small inline sample dataset in autoexec.sas"
+}

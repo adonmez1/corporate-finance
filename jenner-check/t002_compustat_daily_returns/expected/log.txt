@@ -1,0 +1,198 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* sample daily security rows standing in for comp.secd, plus the libnames the script uses */
+4          libname comp '.';
+NOTE: Libref COMP was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_4c89555f97ad4ef6be4a3e9f855d8b63
+5          libname my '.';
+NOTE: Libref MY refers to the same physical library as COMP.
+NOTE: Libref MY was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_4c89555f97ad4ef6be4a3e9f855d8b63
+6          data comp.secd;
+7            length gvkey $6 iid $3 tpci $1 curcdd fic $3;
+8            format datadate date9.;
+9            do gvkey='001000','002000';
+10             iid='01'; tpci='0'; curcdd='USD'; fic='USA';
+11             ajexdi=1; cshoc=1000000;
+12             do i=0 to 29;
+13               datadate='02mar2020'd+i;
+14               prccd=20+mod(i*7,5)+(gvkey='002000')*10;
+15               cshtrd=1000+i*10;
+16               trfd=.; adrrc=.;
+17               if i=10 then trfd=1.01;
+18               output;
+19             end;
+20           end;
+21           drop i;
+22         run;
+
+NOTE: The data set COMP.SECD has 60 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+23
+24         proc sql;
+25         create table my.na_compustat as
+26         select unique gvkey, iid, datadate, ajexdi, prccd, trfd, cshtrd,
+27         tpci, curcdd, cshoc, adrrc, fic
+28         from comp.secd /*comp.secd is the directory for compustat daily security data*/
+29         where tpci in ('0','F')
+30         order by gvkey, iid, datadate;
+NOTE: Table MY.NA_COMPUSTAT created, with 60 rows and 12 columns.
+31         quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+      
+
+32
+33         proc sort data=my.na_compustat;
+34         by gvkey iid datadate;
+35         run;
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 12 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+36
+37         data my.na_compustat; set my.na_compustat;
+38         by gvkey iid;
+39         if first.iid then do;
+40         mtrfd=trfd;
+41         madrrc=adrrc;
+42         end;
+43         if trfd~=. then do;
+44         mtrfd=trfd;
+45         end;
+46         retain mtrfd;
+47         if adrrc~=. then do;
+48         madrrc=adrrc;
+49         end;
+50         retain madrrc;
+51         run;
+
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 14 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+52
+53         *set missing values to 1;
+54         data my.na_compustat; set my.na_compustat;
+55         if madrrc=. then madrrc=1;
+56         if mtrfd=. then mtrfd=1;
+57         run;
+
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 14 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+58
+59         proc sort data = my.na_compustat; by gvkey iid datadate; run;
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 14 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+60         data my.na_compustat; set my.na_compustat;
+61         *forward fill the data;
+62         trfd=mtrfd;
+63         *set missing to 1;
+64         if trfd=. then trfd=1;
+65         if (cshtrd<=0 or cshtrd=.) then prccd=.; *set price to missing if no trading;
+66         lgvkey=lag(gvkey);
+67         liid=lag(iid);
+68         ldatadate=lag(datadate);
+69         lprccd=lag(prccd);
+70         lajexdi=lag(ajexdi);
+71         ltrfd=lag(trfd);
+72         diff=intck('day',ldatadate,datadate);
+73         mktcap = abs(cshoc*prccd);
+74         lmktcap = lag(mktcap);
+75         *likely to be ex-dividend return;
+76         if gvkey=lgvkey and iid=liid and diff<5 then ret=(prccd/ajexdi*trfd)/(lprccd/lajexdi*ltrfd)-1;
+77         *set missing return;
+78         if ret<-0.9 then ret=.;
+79         if ret>4 then ret=.;
+80         lret=lag(ret);
+81         if gvkey~=lgvkey or iid~=liid then lret=.;
+82         run;
+NOTE: A missing value is less than every number, so comparisons were true for missing
+      values. To leave them out, write "not missing(x) and" before the comparison.
+      Each place is given by: (Number of times) at (Line):(Column).
+      1 at 76:38   2 at 78:7
+
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 25 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+83
+84         data my.na_compustat;
+85         set my.na_compustat;
+86         keep gvkey iid datadate ret mktcap lmktcap curcdd fic;
+87         run;
+
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+88
+89
+90         proc sort data=my.na_compustat; by gvkey iid datadate mktcap; run;
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 8 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+91
+92         /*drop multiple gvkey-iid-datadate occurences by keeping a gvkey-iid-date observation having the largest marketcap*/
+93         data my.na_compustat;
+94         	set my.na_compustat;
+95         	by gvkey iid datadate;
+96         	if last.datadate;
+97         run;
+
+NOTE: There were 60 observations read from the data set MY.NA_COMPUSTAT.
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+98
+99         proc expand data=my.na_compustat out=my.na_compustat method=none;
+100        by gvkey iid;
+101        id datadate;
+102        convert ret = ret_1m / transformin=(+1) transformout=(REVERSE MOVPROD 22 -1 trimleft 11 REVERSE); /*1 month contains 22 trading days on average*/
+103        convert ret = ret_3m / transformin=(+1) transformout=(REVERSE MOVPROD 66 -1 trimleft 33 REVERSE); /*3 months contains 66 trading days on average*/
+104        convert ret = ret_6m / transformin=(+1) transformout=(REVERSE MOVPROD 126 -1 trimleft 63 REVERSE); /*6 months contains 126 trading days on average*/
+105        convert ret = ret_12m / transformin=(+1) transformout=(REVERSE MOVPROD 252 -1 trimleft 126 REVERSE); /*12 months contains 252 trading days on average*/
+106        quit;
+NOTE: The data set MY.NA_COMPUSTAT has 60 observations and 12 variables.
+NOTE: PROCEDURE EXPAND used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
